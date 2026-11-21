@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>HFK 도착 체크</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<style>
+  :root { --space: 24px; --ink: #1b1b1b; --sub: #666; --line: #e5e5e5; --brand: #1f3a5f; --bg: #fff; }
+  @media (prefers-color-scheme: dark) {
+    :root { --ink: #f2f2f2; --sub: #aaa; --line: #3a3a3a; --brand: #5b8ac4; --bg: #141414; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+         font-family: Pretendard, -apple-system, BlinkMacSystemFont, sans-serif; letter-spacing: -0.02em; }
+  .wrap { max-width: 440px; margin: 0 auto; padding: var(--space); }
+  .brand { font-size: 13px; color: var(--sub); margin: 0 0 8px; }
+  h1 { font-size: 21px; line-height: 1.4; margin: 0 0 8px; }
+  p { margin: 0 0 var(--space); color: var(--sub); line-height: 1.6; }
+  button { display: block; width: 100%; padding: 16px; margin: 0 0 12px; border-radius: 12px;
+           border: 1px solid var(--line); background: var(--bg); color: var(--ink);
+           font: inherit; font-size: 17px; font-weight: 600; letter-spacing: -0.02em; cursor: pointer; }
+  button.main { background: var(--brand); border-color: var(--brand); color: #fff; }
+  button:disabled { opacity: .5; }
+  .times { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 0 0 12px; }
+  .times button { margin: 0; font-size: 15px; padding: 14px 4px; }
+  input[type=time] { width: 100%; padding: 14px; font: inherit; font-size: 17px; color: var(--ink);
+                     background: var(--bg); border: 1px solid var(--line); border-radius: 12px; margin: 0 0 12px; }
+  .msg { font-size: 18px; line-height: 1.5; color: var(--ink); font-weight: 600; margin: 0 0 var(--space); }
+  .hide { display: none; }
+  small { color: var(--sub); line-height: 1.6; display: block; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="brand">HFK 도착 체크</div>
+  <h1 id="title">불러오는 중입니다</h1>
+  <p id="lead"></p>
+  <div id="msg" class="msg hide"></div>
+  <div id="late" class="hide">
+    <p>도착 예정 시각을 골라 주세요.</p>
+    <div class="times" id="quick"></div>
+    <input type="time" id="t" aria-label="도착 예정 시각">
+    <button class="main" id="sendLate">이 시각으로 알리기</button>
+    <button id="backLate">돌아가기</button>
+  </div>
+  <div id="choose" class="hide">
+    <button class="main" data-a="here">도착했어요</button>
+    <button data-a="late">늦어요</button>
+    <button data-a="no">못 가요</button>
+  </div>
+  <small id="foot" class="hide">다른 것으로 바꾸려면 위 버튼을 다시 누르시면 됩니다.</small>
+</div>
+<script>
+// 기록은 이 자바스크립트로만 남긴다. 문자 앱·메신저가 링크 미리보기를 만들려고 주소를 열어도(스크립트를 안 돌린다)
+// '도착'이 찍히지 않게 하려는 것이다. 서버는 hbrforum.korea Apps Script(hfk-workspace/scripts/appscript/arrival_webapp.gs).
+var API = 'https://script.google.com/macros/s/AKfycbyTFTvDLswz3IPjivFt0TX1hCm5CzNMKDcsb8H4KzCIqykW40BPo4UMYk0eUGVJ9dUt/exec';
+var q = new URLSearchParams(location.search), K = q.get('k') || '', A = q.get('a') || '';
+function $(i) { return document.getElementById(i); }
+function show(id, on) { $(id).classList.toggle('hide', !on); }
+function pad(n) { return (n < 10 ? '0' : '') + n; }
+function hm(d) { return pad(d.getHours()) + ':' + pad(d.getMinutes()); }
+function busy(b) { document.querySelectorAll('button').forEach(function (x) { x.disabled = b; }); }
+function api(params) {
+  // credentials 를 빼야 구글 계정이 여러 개 로그인된 폰에서도 막히지 않는다
+  return fetch(API + '?' + new URLSearchParams(params), { credentials: 'omit' }).then(function (r) { return r.json(); });
+}
+function say(text) { $('msg').textContent = text; show('msg', true); }
+function go(a, t) {
+  busy(true);
+  api({ mode: 'record', k: K, a: a, t: t || '' }).then(function (r) {
+    busy(false); say(r.msg || '기록하지 못했습니다.');
+    show('late', false); show('lead', false); show('choose', true); show('foot', !!r.ok);
+  }).catch(function () { busy(false); say('기록하지 못했습니다. 잠시 뒤 다시 눌러 주세요.'); show('choose', true); });
+}
+function showLate() {
+  show('choose', false); show('msg', false); show('foot', false); show('late', true);
+  var box = $('quick'); box.innerHTML = '';
+  [10, 20, 30].forEach(function (m) {
+    var d = new Date(Date.now() + m * 60000), b = document.createElement('button');
+    b.textContent = m + '분 뒤 ' + hm(d); b.onclick = function () { go('late', hm(d)); }; box.appendChild(b);
+  });
+  $('t').value = hm(new Date(Date.now() + 15 * 60000));
+}
+document.querySelectorAll('#choose button').forEach(function (b) {
+  b.onclick = function () { var a = b.getAttribute('data-a'); if (a === 'late') showLate(); else go(a); };
+});
+$('sendLate').onclick = function () { if ($('t').value) go('late', $('t').value); };
+$('backLate').onclick = function () { show('late', false); show('choose', true); };
+
+if (!/^[A-Za-z0-9_-]{8,40}$/.test(K)) {
+  $('title').textContent = '링크를 찾지 못했습니다';
+  $('lead').textContent = '팀 채널 공지 아래 도착 체크에서 직접 눌러 주세요.';
+} else {
+  api({ mode: 'info', k: K }).then(function (r) {
+    if (!r.ok) {
+      $('title').textContent = '링크를 찾지 못했습니다';
+      $('lead').textContent = '팀 채널 공지 아래 도착 체크에서 직접 눌러 주세요.';
+      return;
+    }
+    $('title').textContent = r.event;
+    if (r.expired) { $('lead').textContent = '이 링크는 기한이 지났습니다.'; return; }
+    $('lead').textContent = r.name + '님, 오늘 도착 상황을 알려 주세요.';
+    show('choose', true);
+    if (A === 'here' || A === 'no') go(A); else if (A === 'late') showLate();
+  }).catch(function () {
+    $('title').textContent = '잠시 연결이 안 됩니다';
+    $('lead').textContent = '잠시 뒤 다시 열거나, 팀 채널 공지 아래 도착 체크에서 눌러 주세요.';
+  });
+}
+</script>
+</body>
+</html>
