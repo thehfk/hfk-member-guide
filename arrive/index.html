@@ -23,6 +23,8 @@
            font: inherit; font-size: 17px; font-weight: 600; letter-spacing: -0.02em; cursor: pointer; }
   button.main { background: var(--brand); border-color: var(--brand); color: #fff; }
   button:disabled { opacity: .5; }
+  a.go { display: block; padding: 16px; margin: 0 0 var(--space); border-radius: 12px; text-align: center;
+         background: var(--brand); color: #fff; font-size: 17px; font-weight: 600; text-decoration: none; }
   .times { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 0 0 12px; }
   .times button { margin: 0; font-size: 15px; padding: 14px 4px; }
   input[type=time] { width: 100%; padding: 14px; font: inherit; font-size: 17px; color: var(--ink);
@@ -38,6 +40,8 @@
   <h1 id="title">불러오는 중입니다</h1>
   <p id="lead"></p>
   <div id="msg" class="msg hide"></div>
+  <p id="hint" class="hide"></p>
+  <a id="ho" class="go hide">오늘 핸드아웃 열기</a>
   <div id="late" class="hide">
     <p>도착 예정 시각을 골라 주세요.</p>
     <div class="times" id="quick"></div>
@@ -56,7 +60,8 @@
 // 기록은 이 자바스크립트로만 남긴다. 문자 앱·메신저가 링크 미리보기를 만들려고 주소를 열어도(스크립트를 안 돌린다)
 // '도착'이 찍히지 않게 하려는 것이다. 서버는 hbrforum.korea Apps Script(hfk-workspace/scripts/appscript/arrival_webapp.gs).
 var API = 'https://script.google.com/macros/s/AKfycbyTFTvDLswz3IPjivFt0TX1hCm5CzNMKDcsb8H4KzCIqykW40BPo4UMYk0eUGVJ9dUt/exec';
-var q = new URLSearchParams(location.search), K = q.get('k') || '', A = q.get('a') || '';
+var GUIDE = 'https://thehfk.github.io/session-guide/';
+var q = new URLSearchParams(location.search), K = q.get('k') || '', A = q.get('a') || '', EV = '', NAME = '';
 function $(i) { return document.getElementById(i); }
 function show(id, on) { $(id).classList.toggle('hide', !on); }
 function pad(n) { return (n < 10 ? '0' : '') + n; }
@@ -67,15 +72,42 @@ function api(params) {
   return fetch(API + '?' + new URLSearchParams(params), { credentials: 'omit' }).then(function (r) { return r.json(); });
 }
 function say(text) { $('msg').textContent = text; show('msg', true); }
+function doneText(a, t) {
+  return NAME + '님, ' + {
+    here: '도착으로 표시했습니다. 와 주셔서 감사합니다.',
+    late: t + ' 도착 예정으로 알렸습니다. 미리 알려 주셔서 감사합니다. 조심히 오세요.',
+    no: '불참으로 표시했습니다. 이번에 함께하지 못해 아쉽습니다. 다음에는 꼭 시간을 내어 함께해 주세요.'
+  }[a];
+}
+// 팀 세션(이벤트 이름 '팀이름 MM/DD')이고 그날 핸드아웃이 올라와 있으면 주소, 아니면 null
+function findHandout() {
+  var m = /^(.+) (\d{1,2})\/(\d{1,2})$/.exec(EV);
+  if (!m) return Promise.resolve(null);
+  var date = new Date().getFullYear() + '-' + pad(+m[2]) + '-' + pad(+m[3]);
+  return fetch(GUIDE + 'data/index.json').then(function (x) { return x.json(); }).then(function (d) {
+    var ok = (d.handouts || []).some(function (h) { return h.team === m[1] && h.date === date; });
+    return ok ? GUIDE + '?' + new URLSearchParams({ team: m[1], date: date }) : null;
+  }).catch(function () { return null; });
+}
+function showHandout(a) {
+  show('hint', false); show('ho', false);
+  if (a === 'no') return;
+  findHandout().then(function (url) {
+    if (!url) return;
+    $('hint').textContent = '시작 전에 오늘 핸드아웃을 읽어 주세요. 와이파이·화장실 안내와 오늘 공지가 있습니다.';
+    $('ho').href = url; show('hint', true); show('ho', true);
+  });
+}
 function go(a, t) {
   busy(true);
   api({ mode: 'record', k: K, a: a, t: t || '' }).then(function (r) {
-    busy(false); say(r.msg || '기록하지 못했습니다.');
+    busy(false); say(r.ok ? doneText(a, t) : (r.msg || '기록하지 못했습니다.'));
+    if (r.ok) showHandout(a);
     show('late', false); show('lead', false); show('choose', true); show('foot', !!r.ok);
   }).catch(function () { busy(false); say('기록하지 못했습니다. 잠시 뒤 다시 눌러 주세요.'); show('choose', true); });
 }
 function showLate() {
-  show('choose', false); show('msg', false); show('foot', false); show('late', true);
+  show('choose', false); show('msg', false); show('foot', false); show('hint', false); show('ho', false); show('late', true);
   var box = $('quick'); box.innerHTML = '';
   [10, 20, 30].forEach(function (m) {
     var d = new Date(Date.now() + m * 60000), b = document.createElement('button');
@@ -99,7 +131,7 @@ if (!/^[A-Za-z0-9_-]{8,40}$/.test(K)) {
       $('lead').textContent = '팀 채널 공지 아래 도착 체크에서 직접 눌러 주세요.';
       return;
     }
-    $('title').textContent = r.event;
+    $('title').textContent = r.event; EV = r.event || ''; NAME = r.name || '';
     if (r.expired) { $('lead').textContent = '이 링크는 기한이 지났습니다.'; return; }
     $('lead').textContent = r.name + '님, 오늘 도착 상황을 알려 주세요.';
     show('choose', true);
