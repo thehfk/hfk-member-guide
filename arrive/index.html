@@ -72,6 +72,7 @@ function api(params) {
   return fetch(API + '?' + new URLSearchParams(params), { credentials: 'omit' }).then(function (r) { return r.json(); });
 }
 function say(text) { $('msg').textContent = text; show('msg', true); }
+// 같은 답 문구가 슬랙 버튼(hfk-workspace/scripts/event_attendee_bot.py 의 _arrival_self_apply)에도 있다. 같이 고친다
 function doneText(a, t) {
   return NAME + '님, ' + {
     here: '도착으로 표시했습니다. 와 주셔서 감사합니다.',
@@ -94,7 +95,7 @@ function showHandout(a) {
   if (a === 'no') return;
   findHandout().then(function (url) {
     if (!url) return;
-    $('hint').textContent = '시작 전에 오늘 핸드아웃을 읽어 주세요. 와이파이·화장실 안내와 오늘 공지가 있습니다.';
+    $('hint').textContent = (a === 'late' ? '오시는 길에' : '시작 전에') + ' 오늘 핸드아웃을 읽어 주세요. 와이파이·화장실 안내와 오늘 공지가 있습니다.';
     $('ho').href = url; show('hint', true); show('ho', true);
   });
 }
