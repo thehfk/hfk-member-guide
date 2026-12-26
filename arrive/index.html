@@ -62,6 +62,8 @@
 var API = 'https://script.google.com/macros/s/AKfycbyTFTvDLswz3IPjivFt0TX1hCm5CzNMKDcsb8H4KzCIqykW40BPo4UMYk0eUGVJ9dUt/exec';
 var GUIDE = 'https://thehfk.github.io/session-guide/';
 var q = new URLSearchParams(location.search), K = q.get('k') || '', A = q.get('a') || '', EV = '', NAME = '';
+// o=1: 첫 버튼이 [정시 전에 도착해요]인 회차(2026-12-26). 서버에는 똑같이 here 로 남기고 봇이 회차 기록으로 가른다. 클럽은 o 없이 [도착했어요]
+var ONTIME = q.get('o') === '1';
 function $(i) { return document.getElementById(i); }
 function show(id, on) { $(id).classList.toggle('hide', !on); }
 function pad(n) { return (n < 10 ? '0' : '') + n; }
@@ -75,7 +77,7 @@ function say(text) { $('msg').textContent = text; show('msg', true); }
 // 같은 답 문구가 슬랙 버튼(hfk-workspace/scripts/event_attendee_bot.py 의 _arrival_self_apply)에도 있다. 같이 고친다
 function doneText(a, t) {
   return NAME + '님, ' + {
-    here: '도착으로 표시했습니다. 와 주셔서 감사합니다.',
+    here: ONTIME ? '정시 전 도착 예정으로 알렸습니다. 알려 주셔서 감사합니다. 조심히 오세요.' : '도착으로 표시했습니다. 와 주셔서 감사합니다.',
     late: t + ' 도착 예정으로 알렸습니다. 미리 알려 주셔서 감사합니다. 조심히 오세요.',
     no: '불참으로 표시했습니다. 이번에 함께하지 못해 아쉽습니다. 다음에는 꼭 시간을 내어 함께해 주세요.'
   }[a];
@@ -95,7 +97,7 @@ function showHandout(a) {
   if (a === 'no') return;
   findHandout().then(function (url) {
     if (!url) return;
-    $('hint').textContent = (a === 'late' ? '오시는 길에' : '시작 전에') + ' 오늘 핸드아웃을 읽어 주세요. 와이파이·화장실 안내와 오늘 공지가 있습니다.';
+    $('hint').textContent = (a === 'late' || ONTIME ? '오시는 길에' : '시작 전에') + ' 오늘 핸드아웃을 읽어 주세요. 와이파이·화장실 안내와 오늘 공지가 있습니다.';
     $('ho').href = url; show('hint', true); show('ho', true);
   });
 }
@@ -116,6 +118,7 @@ function showLate() {
   });
   $('t').value = hm(new Date(Date.now() + 15 * 60000));
 }
+if (ONTIME) document.querySelector('[data-a=here]').textContent = '정시 전에 도착해요';
 document.querySelectorAll('#choose button').forEach(function (b) {
   b.onclick = function () { var a = b.getAttribute('data-a'); if (a === 'late') showLate(); else go(a); };
 });
