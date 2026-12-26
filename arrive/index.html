@@ -77,7 +77,7 @@ function say(text) { $('msg').textContent = text; show('msg', true); }
 // 같은 답 문구가 슬랙 버튼(hfk-workspace/scripts/event_attendee_bot.py 의 _arrival_self_apply)에도 있다. 같이 고친다
 function doneText(a, t) {
   return NAME + '님, ' + {
-    here: ONTIME ? '정시 전 도착 예정으로 알렸습니다. 알려 주셔서 감사합니다. 조심히 오세요.' : '도착으로 표시했습니다. 와 주셔서 감사합니다.',
+    here: ONTIME ? '감사합니다. 조심히 오세요.' : '도착으로 표시했습니다. 와 주셔서 감사합니다.',
     late: t + ' 도착 예정으로 알렸습니다. 미리 알려 주셔서 감사합니다. 조심히 오세요.',
     no: '불참으로 표시했습니다. 이번에 함께하지 못해 아쉽습니다. 다음에는 꼭 시간을 내어 함께해 주세요.'
   }[a];
